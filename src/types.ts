@@ -15,6 +15,8 @@ export interface Comment {
   timestamp: Date;
   photos?: string[];
   gifUrl?: string; // GIF link
+  gifProvider?: 'giphy';
+  gifId?: string;
   replyTo?: string; // ID of the comment being replied to
   replies?: Comment[]; // Nested replies
   reactions?: Reaction[]; // Reactions to the comment

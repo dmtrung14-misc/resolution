@@ -5,7 +5,8 @@ import { format } from 'date-fns';
 import { formatDateOnly } from '../utils/dateOnly';
 import EmojiPicker, { EmojiClickData } from 'emoji-picker-react';
 import ProgressRing from './ProgressRing';
-import GifPicker from './GifPicker';
+import GifPicker, { GifSelection } from './GifPicker';
+import CommentGif from './CommentGif';
 import { celebrateTaskCompletion, celebrateMilestoneCustom } from '../utils/customCelebrations';
 import { getMilestoneMessage } from '../utils/messages';
 import { firebaseService } from '../services/firebaseService';
@@ -23,7 +24,7 @@ interface TaskDetailModalProps {
 export default function TaskDetailModal({ task, userName, partnerName, currentUser, onUpdate, onClose, onCreateNotification }: TaskDetailModalProps) {
   const [commentText, setCommentText] = useState('');
   const [photos, setPhotos] = useState<string[]>([]);
-  const [gifUrl, setGifUrl] = useState('');
+  const [gifSelection, setGifSelection] = useState<GifSelection | null>(null);
   const [showEmojiPicker, setShowEmojiPicker] = useState(false);
   const [showGifPicker, setShowGifPicker] = useState(false);
   const [isUploadingPhotos, setIsUploadingPhotos] = useState(false);
@@ -59,7 +60,7 @@ export default function TaskDetailModal({ task, userName, partnerName, currentUs
   }, [onClose, reactionPickerFor, showEmojiPicker, showGifPicker]);
 
   const handleAddComment = async () => {
-    if (commentText.trim() || photos.length > 0 || gifUrl.trim()) {
+    if (commentText.trim() || photos.length > 0 || gifSelection) {
       setIsUploadingPhotos(true);
       
       try {
@@ -82,7 +83,8 @@ export default function TaskDetailModal({ task, userName, partnerName, currentUs
           author: commentAuthor,
           timestamp: new Date(),
           photos: uploadedPhotoUrls.length > 0 ? uploadedPhotoUrls : undefined,
-          gifUrl: gifUrl.trim() || undefined,
+          gifProvider: gifSelection ? 'giphy' : undefined,
+          gifId: gifSelection?.id,
           replyTo: replyingTo || undefined,
         };
 
@@ -134,7 +136,7 @@ export default function TaskDetailModal({ task, userName, partnerName, currentUs
 
         setCommentText('');
         setPhotos([]);
-        setGifUrl('');
+        setGifSelection(null);
         setReplyingTo(null);
         setShowGifPicker(false);
         setShowEmojiPicker(false);
@@ -246,8 +248,8 @@ export default function TaskDetailModal({ task, userName, partnerName, currentUs
     }
   };
 
-  const handleGifSelect = (url: string) => {
-    setGifUrl(url);
+  const handleGifSelect = (gif: GifSelection) => {
+    setGifSelection(gif);
   };
 
   const handlePhotoUpload = (e: React.ChangeEvent<HTMLInputElement>) => {
@@ -586,13 +588,14 @@ export default function TaskDetailModal({ task, userName, partnerName, currentUs
                           {comment.text && (
                             <p className="text-gray-700 mb-2 whitespace-pre-wrap">{comment.text}</p>
                           )}
-                          {comment.gifUrl && (
+                          {(comment.gifUrl || (comment.gifProvider === 'giphy' && comment.gifId)) && (
                             <div className="mt-2 mb-2">
-                              <img
-                                src={comment.gifUrl}
-                                alt="GIF"
-                                className="rounded-lg max-w-full h-auto max-h-64 cursor-pointer hover:opacity-90 transition-opacity"
-                                onClick={() => window.open(comment.gifUrl, '_blank')}
+                              <CommentGif
+                                gifUrl={comment.gifUrl}
+                                gifProvider={comment.gifProvider}
+                                gifId={comment.gifId}
+                                className={comment.gifProvider === 'giphy' ? 'h-64' : 'max-h-64 cursor-pointer hover:opacity-90 transition-opacity'}
+                                onClick={() => comment.gifUrl && window.open(comment.gifUrl, '_blank')}
                               />
                             </div>
                           )}
@@ -699,13 +702,14 @@ export default function TaskDetailModal({ task, userName, partnerName, currentUs
                                 {reply.text && (
                                   <p className="text-gray-700 text-sm whitespace-pre-wrap">{reply.text}</p>
                                 )}
-                                {reply.gifUrl && (
+                                {(reply.gifUrl || (reply.gifProvider === 'giphy' && reply.gifId)) && (
                                   <div className="mt-2">
-                                    <img
-                                      src={reply.gifUrl}
-                                      alt="GIF"
-                                      className="rounded-lg max-w-full h-auto max-h-48 cursor-pointer hover:opacity-90 transition-opacity"
-                                      onClick={() => window.open(reply.gifUrl, '_blank')}
+                                    <CommentGif
+                                      gifUrl={reply.gifUrl}
+                                      gifProvider={reply.gifProvider}
+                                      gifId={reply.gifId}
+                                      className={reply.gifProvider === 'giphy' ? 'h-48' : 'max-h-48 cursor-pointer hover:opacity-90 transition-opacity'}
+                                      onClick={() => reply.gifUrl && window.open(reply.gifUrl, '_blank')}
                                     />
                                   </div>
                                 )}
@@ -822,15 +826,15 @@ export default function TaskDetailModal({ task, userName, partnerName, currentUs
 
 
               {/* GIF Preview */}
-              {gifUrl && (
+              {gifSelection && (
                 <div className="mb-3 relative">
                   <img
-                    src={gifUrl}
+                    src={gifSelection.previewUrl}
                     alt="GIF preview"
                     className="rounded-lg max-h-40 object-contain w-full"
                   />
                   <button
-                    onClick={() => setGifUrl('')}
+                    onClick={() => setGifSelection(null)}
                     className="absolute top-2 right-2 bg-red-500 text-white rounded-full p-1 hover:bg-red-600"
                   >
                     <X size={16} />
@@ -937,7 +941,7 @@ export default function TaskDetailModal({ task, userName, partnerName, currentUs
                 
                 <button
                   onClick={handleAddComment}
-                  disabled={(!commentText.trim() && photos.length === 0 && !gifUrl.trim()) || isUploadingPhotos}
+                  disabled={(!commentText.trim() && photos.length === 0 && !gifSelection) || isUploadingPhotos}
                   style={{ background: 'linear-gradient(135deg, #3b82f6 0%, #10b981 100%)' }}
                   className="w-10 h-10 hover:brightness-110 disabled:opacity-50 disabled:cursor-not-allowed text-white rounded-lg transition-all flex items-center justify-center shadow-sm"
                   title="Post comment"

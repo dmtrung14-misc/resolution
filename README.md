@@ -41,7 +41,10 @@ This app was created as a way for me and my girlfriend to keep track of our pers
      VITE_FIREBASE_MESSAGING_SENDER_ID=your_sender_id
      VITE_FIREBASE_APP_ID=your_app_id
      VITE_FIREBASE_MEASUREMENT_ID=your_measurement_id
+     VITE_GIPHY_API_KEY=your_giphy_api_key
      ```
+   - Create a web API key in the [GIPHY Developer Dashboard](https://developers.giphy.com/dashboard/).
+   - Configure `VITE_GIPHY_API_KEY` in your deployment environment as well. Vite variables are included in browser code, so use a client API key.
 
 4. Run the development server:
    ```bash
@@ -83,7 +86,7 @@ This app was created as a way for me and my girlfriend to keep track of our pers
 - [x] Reply to comments
 - [x] React to comments with emojis
 - [x] Upload photos to comments
-- [x] Share GIFs via Tenor integration
+- [x] Search and share GIFs via GIPHY
 - [x] Full emoji picker support
 
 ### Filtering and Sorting
@@ -137,7 +140,7 @@ This app was created as a way for me and my girlfriend to keep track of our pers
 - Firebase (Firestore and Storage)
 - date-fns
 - emoji-picker-react
-- Tenor GIF API
+- GIPHY API
 - Lucide icons
 
 ## Security Notes
