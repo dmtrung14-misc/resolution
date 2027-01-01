@@ -18,7 +18,7 @@ import { db, storage } from '../config/firebase';
 import { AppState, Task, Notification, FirstWish } from '../types';
 
 const RESOLUTIONS_COLLECTION = 'resolutions';
-const DEFAULT_YEAR = '2026';
+const DEFAULT_YEAR = String(new Date().getFullYear());
 const TASKS_SUBCOLLECTION = 'tasks';
 const NOTIFICATIONS_COLLECTION = 'notifications';
 const FIRST_WISHES_COLLECTION = 'firstWishes';
@@ -154,6 +154,16 @@ const convertToTimestamps = (data: any): any => {
 };
 
 export const firebaseService = {
+  async loadYears(): Promise<string[]> {
+    const yearsSnap = await getDocs(collection(db, RESOLUTIONS_COLLECTION));
+    const years = yearsSnap.docs
+      .map((yearDoc) => yearDoc.id)
+      .filter((year) => /^\d{4}$/.test(year));
+
+    return Array.from(new Set([...years, String(new Date().getFullYear())]))
+      .sort((a, b) => Number(b) - Number(a));
+  },
+
   // Load app state (names and tasks)
   async loadState(year: string = DEFAULT_YEAR): Promise<AppState | null> {
     try {
@@ -231,7 +241,30 @@ export const firebaseService = {
   async upsertTask(task: Task, year: string = DEFAULT_YEAR): Promise<void> {
     const tasksCollectionRef = getTasksCollectionRef(year);
     const taskDocRef = doc(tasksCollectionRef, String(task.id));
-    await setDoc(taskDocRef, convertToTimestamps(task), { merge: true });
+    const batch = writeBatch(db);
+    batch.set(doc(db, RESOLUTIONS_COLLECTION, year), { updatedAt: Timestamp.now() }, { merge: true });
+    batch.set(taskDocRef, convertToTimestamps(task), { merge: true });
+    await batch.commit();
+  },
+
+  async moveTask(task: Task, fromYear: string, toYear: string): Promise<void> {
+    if (fromYear === toYear) {
+      await this.upsertTask(task, toYear);
+      return;
+    }
+
+    const batch = writeBatch(db);
+    batch.set(
+      doc(db, RESOLUTIONS_COLLECTION, toYear),
+      { updatedAt: Timestamp.now() },
+      { merge: true }
+    );
+    batch.set(
+      doc(getTasksCollectionRef(toYear), String(task.id)),
+      convertToTimestamps(task)
+    );
+    batch.delete(doc(getTasksCollectionRef(fromYear), String(task.id)));
+    await batch.commit();
   },
 
   async deleteTask(taskId: string, year: string = DEFAULT_YEAR): Promise<void> {
@@ -349,7 +382,7 @@ export const firebaseService = {
 
       await setDoc(yearDocRef, yearDataToSave, { merge: true });
 
-      // Sync task docs in resolutions/2026/tasks
+      // Sync task docs in the year-scoped tasks collection.
       const currentTaskDocsSnap = await getDocs(tasksCollectionRef);
       const currentTaskIds = new Set(currentTaskDocsSnap.docs.map((taskDoc) => taskDoc.id));
       const nextTaskIds = new Set(state.tasks.map((task) => String(task.id)));

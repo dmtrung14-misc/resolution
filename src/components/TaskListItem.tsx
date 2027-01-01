@@ -1,6 +1,6 @@
 import { useState } from 'react';
 import { Task, Assignee, UserRole, SubTask } from '../types';
-import { Calendar, AlertCircle, Trash2, Edit, MessageCircle, CheckCircle2, CheckSquare, Link, ChevronDown, ChevronRight } from 'lucide-react';
+import { Calendar, AlertCircle, Trash2, Edit, MessageCircle, CheckCircle2, CheckSquare, Link, Copy, ChevronDown, ChevronRight } from 'lucide-react';
 import { format } from 'date-fns';
 import SeasonalEmoji from './SeasonalEmoji';
 import { celebrateTaskCompletion } from '../utils/customCelebrations';
@@ -15,9 +15,10 @@ interface TaskListItemProps {
   onEdit: () => void;
   onViewDetails: () => void;
   onCopyLink: () => void;
+  onCopyTask: () => void;
 }
 
-export default function TaskListItem({ task, userName, partnerName, currentUser, onUpdate, onDelete, onEdit, onViewDetails, onCopyLink }: TaskListItemProps) {
+export default function TaskListItem({ task, userName, partnerName, currentUser, onUpdate, onDelete, onEdit, onViewDetails, onCopyLink, onCopyTask }: TaskListItemProps) {
   const [showSubtasks, setShowSubtasks] = useState(false);
 
   const getAssigneeName = (assignee: Assignee) => {
@@ -193,7 +194,7 @@ export default function TaskListItem({ task, userName, partnerName, currentUser,
         </div>
 
         {/* Actions - Fixed width */}
-        <div className="w-28 flex-shrink-0 flex items-center justify-end gap-1">
+        <div className="w-32 flex-shrink-0 flex items-center justify-end gap-1">
           <button
             onClick={handleCopyLink}
             className="p-1.5 text-gray-500 hover:bg-gray-50 rounded transition-colors"
@@ -202,6 +203,17 @@ export default function TaskListItem({ task, userName, partnerName, currentUser,
             title="Copy link to share"
           >
             <Link size={14} />
+          </button>
+          <button
+            onClick={(e) => {
+              e.stopPropagation();
+              onCopyTask();
+            }}
+            className="p-1.5 text-gray-500 hover:bg-gray-50 rounded transition-colors"
+            title="Copy task"
+            aria-label="Copy task"
+          >
+            <Copy size={14} />
           </button>
           <button
             onClick={(e) => {

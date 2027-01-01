@@ -67,7 +67,9 @@ This app was created as a way for me and my girlfriend to keep track of our pers
 - [x] Set deadlines and urgency levels
 - [x] Add tags for better organization
 - [x] Add descriptions to tasks
+- [x] Duplicate tasks while preserving their progress and discussion
 - [x] Edit and delete tasks
+- [x] Automatically organize tasks by deadline year
 
 ### Progress Tracking
 - [x] Mark tasks as complete
@@ -87,6 +89,7 @@ This app was created as a way for me and my girlfriend to keep track of our pers
 ### Filtering and Sorting
 - [x] Filter by your tasks, partner's tasks, or shared tasks
 - [x] Sort by name, priority, deadline, or latest activity
+- [x] Select from years with saved resolutions
 - [x] Toggle between grid and list view
 
 ### Notifications

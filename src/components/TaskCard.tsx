@@ -1,5 +1,5 @@
 import { Task, Assignee, UserRole } from '../types';
-import { Calendar, AlertCircle, Trash2, Edit, MessageCircle, CheckCircle2, CheckSquare, Link } from 'lucide-react';
+import { Calendar, AlertCircle, Trash2, Edit, MessageCircle, CheckCircle2, CheckSquare, Link, Copy } from 'lucide-react';
 import { format } from 'date-fns';
 import ProgressRing from './ProgressRing';
 import SeasonalEmoji from './SeasonalEmoji';
@@ -15,9 +15,10 @@ interface TaskCardProps {
   onEdit: () => void;
   onViewDetails: () => void;
   onCopyLink: () => void;
+  onCopyTask: () => void;
 }
 
-export default function TaskCard({ task, userName, partnerName, currentUser, onUpdate, onDelete, onEdit, onViewDetails, onCopyLink }: TaskCardProps) {
+export default function TaskCard({ task, userName, partnerName, currentUser, onUpdate, onDelete, onEdit, onViewDetails, onCopyLink, onCopyTask }: TaskCardProps) {
   const getAssigneeName = (assignee: Assignee) => {
     if (assignee === 'me') return userName;
     if (assignee === 'her') return partnerName;
@@ -201,6 +202,17 @@ export default function TaskCard({ task, userName, partnerName, currentUser, onU
               title="Copy link to share"
             >
               <Link size={16} />
+            </button>
+            <button
+              onClick={(e) => {
+                e.stopPropagation();
+                onCopyTask();
+              }}
+              className="p-1.5 text-gray-500 hover:bg-gray-50 rounded transition-colors"
+              title="Copy task"
+              aria-label="Copy task"
+            >
+              <Copy size={16} />
             </button>
             <button
               onClick={(e) => {

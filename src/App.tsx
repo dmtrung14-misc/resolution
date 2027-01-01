@@ -1,5 +1,5 @@
 import { useState, useEffect } from 'react';
-import { Task, AppState, UserRole, Notification, Assignee, Urgency, FirstWish } from './types';
+import { Task, AppState, UserRole, Notification, Assignee, Urgency, FirstWish, Comment } from './types';
 import { firebaseService } from './services/firebaseService';
 import { authService } from './services/authService';
 import { celebrateTaskCreation } from './utils/customCelebrations';
@@ -31,8 +31,20 @@ const motivationalQuotes = [
   "Make today count.",
 ];
 
-const AVAILABLE_YEARS = ['2026'] as const;
 type MainFilter = 'my' | 'partner' | 'together' | 'firstWishes' | null;
+
+const getTaskYear = (task: Pick<Task, 'deadline'>): string =>
+  String(task.deadline.getUTCFullYear());
+
+const cloneComment = (comment: Comment): Comment => ({
+  ...comment,
+  photos: comment.photos ? [...comment.photos] : undefined,
+  reactions: comment.reactions?.map((reaction) => ({
+    ...reaction,
+    users: [...reaction.users],
+  })),
+  replies: comment.replies?.map(cloneComment),
+});
 
 function App() {
   const [state, setState] = useState<AppState>({
@@ -57,10 +69,13 @@ function App() {
   const [showYearDropdown, setShowYearDropdown] = useState(false);
   const [isLoading, setIsLoading] = useState(true);
   const [pendingWrites, setPendingWrites] = useState(0);
-  const [showCopyNotification, setShowCopyNotification] = useState(false);
+  const [copyNotificationType, setCopyNotificationType] = useState<'link' | 'task' | null>(null);
   const [taskPendingDelete, setTaskPendingDelete] = useState<Task | null>(null);
   const [firstWishPendingDelete, setFirstWishPendingDelete] = useState<FirstWish | null>(null);
-  const [selectedYear, setSelectedYear] = useState<string>(AVAILABLE_YEARS[0]);
+  const [selectedYear, setSelectedYear] = useState<string>(() => String(new Date().getFullYear()));
+  const [availableYears, setAvailableYears] = useState<string[]>(() => [
+    String(new Date().getFullYear()),
+  ]);
   const [firstWishes, setFirstWishes] = useState<FirstWish[]>([]);
   const [showFirstWishModal, setShowFirstWishModal] = useState(false);
   const [newFirstWishTitle, setNewFirstWishTitle] = useState('');
@@ -68,6 +83,8 @@ function App() {
     motivationalQuotes[Math.floor(Math.random() * motivationalQuotes.length)]
   );
   const isSaving = pendingWrites > 0;
+  const yearOptions = Array.from(new Set([...availableYears, selectedYear]))
+    .sort((a, b) => Number(b) - Number(a));
 
   // Initialize authentication on mount
   useEffect(() => {
@@ -113,7 +130,16 @@ function App() {
   }, [isLoading, isAuthenticated, state.tasks]);
 
   // Load app data (tasks and display names)
+  const refreshAvailableYears = async () => {
+    try {
+      setAvailableYears(await firebaseService.loadYears());
+    } catch (error) {
+      console.error('Error loading available years from Firebase:', error);
+    }
+  };
+
   const loadAppData = async (year: string = selectedYear) => {
+    void refreshAvailableYears();
     try {
       const [loaded, displayNames, loadedFirstWishes] = await Promise.all([
         firebaseService.loadState(year),
@@ -140,12 +166,14 @@ function App() {
     }
   };
 
-  const runWrite = async (operationName: string, action: () => Promise<void>) => {
+  const runWrite = async (operationName: string, action: () => Promise<void>): Promise<boolean> => {
     setPendingWrites((prev) => prev + 1);
     try {
       await action();
+      return true;
     } catch (error) {
       console.error(`Error during ${operationName}:`, error);
+      return false;
     } finally {
       setPendingWrites((prev) => Math.max(0, prev - 1));
     }
@@ -179,10 +207,10 @@ function App() {
     });
   };
 
-  const handleShowCopyNotification = () => {
-    setShowCopyNotification(true);
+  const handleShowCopyNotification = (type: 'link' | 'task') => {
+    setCopyNotificationType(type);
     setTimeout(() => {
-      setShowCopyNotification(false);
+      setCopyNotificationType(null);
     }, 3000);
   };
 
@@ -264,14 +292,25 @@ function App() {
   const addTask = (task: Omit<Task, 'id' | 'createdAt'>) => {
     const newTask: Task = {
       ...task,
-      id: Date.now().toString(),
+      id: `${Date.now()}-${Math.random().toString(36).slice(2, 8)}`,
       createdAt: new Date(),
     };
-    setState(prev => ({
-      ...prev,
-      tasks: [...prev.tasks, newTask],
-    }));
-    void runWrite('task create', () => firebaseService.upsertTask(newTask, selectedYear));
+    const taskYear = getTaskYear(newTask);
+    if (taskYear === selectedYear) {
+      setState(prev => ({
+        ...prev,
+        tasks: [...prev.tasks, newTask],
+      }));
+    }
+    void runWrite('task create', async () => {
+      await firebaseService.upsertTask(newTask, taskYear);
+      await refreshAvailableYears();
+      if (taskYear !== selectedYear) {
+        setSelectedYear(taskYear);
+        setSelectedTask(null);
+        await loadAppData(taskYear);
+      }
+    });
     
     // Celebrate task creation with tag-based or seasonal animation
     celebrateTaskCreation(new Date(task.deadline), task.tags);
@@ -284,12 +323,52 @@ function App() {
     }
   };
 
+  const copyTask = (task: Task) => {
+    const duplicateTask: Task = {
+      ...task,
+      id: `${Date.now()}-${Math.random().toString(36).slice(2, 8)}`,
+      createdAt: new Date(),
+      tags: task.tags ? [...task.tags] : undefined,
+      comments: task.comments.map(cloneComment),
+      subtasks: task.subtasks?.map((subtask) => ({ ...subtask })),
+    };
+    setState(prev => ({
+      ...prev,
+      tasks: [...prev.tasks, duplicateTask],
+    }));
+    void runWrite('task copy', async () => {
+      await firebaseService.upsertTask(duplicateTask, selectedYear);
+      await refreshAvailableYears();
+    }).then((success) => {
+      if (success) {
+        handleShowCopyNotification('task');
+      } else {
+        setState(prev => ({
+          ...prev,
+          tasks: prev.tasks.filter((currentTask) => currentTask.id !== duplicateTask.id),
+        }));
+      }
+    });
+  };
+
   const updateTask = (id: string, updates: Partial<Task>) => {
     console.log('updateTask called:', { id, updates });
     const existingTask = state.tasks.find((task) => task.id === id);
     if (!existingTask) return;
 
     const updatedTask: Task = { ...existingTask, ...updates };
+    const taskYear = getTaskYear(updatedTask);
+    if (taskYear !== selectedYear) {
+      void runWrite('task move', async () => {
+        await firebaseService.moveTask(updatedTask, selectedYear, taskYear);
+        await refreshAvailableYears();
+        setSelectedYear(taskYear);
+        setSelectedTask(null);
+        await loadAppData(taskYear);
+      });
+      return;
+    }
+
     setState(prev => {
       const updatedTasks = prev.tasks.map(task => 
         task.id === id ? updatedTask : task
@@ -301,7 +380,7 @@ function App() {
       };
     });
 
-    void runWrite('task update', () => firebaseService.upsertTask(updatedTask, selectedYear));
+    void runWrite('task update', () => firebaseService.upsertTask(updatedTask, taskYear));
   };
 
   const deleteTask = (id: string) => {
@@ -670,7 +749,7 @@ function App() {
                     onClick={() => setShowYearDropdown(false)}
                   />
                   <div className="absolute top-full mt-2 right-0 bg-white border border-gray-200 rounded-lg shadow-lg z-20 overflow-hidden min-w-[120px]">
-                    {AVAILABLE_YEARS.map((year) => (
+                    {yearOptions.map((year) => (
                       <button
                         key={year}
                         onClick={() => {
@@ -822,7 +901,8 @@ function App() {
                 onDelete={() => requestDeleteTask(task)}
                 onEdit={() => handleEditTask(task)}
                 onViewDetails={() => setSelectedTask(task)}
-                onCopyLink={handleShowCopyNotification}
+                onCopyLink={() => handleShowCopyNotification('link')}
+                onCopyTask={() => copyTask(task)}
               />
             ))}
           </div>
@@ -839,7 +919,8 @@ function App() {
                 onDelete={() => requestDeleteTask(task)}
                 onEdit={() => handleEditTask(task)}
                 onViewDetails={() => setSelectedTask(task)}
-                onCopyLink={handleShowCopyNotification}
+                onCopyLink={() => handleShowCopyNotification('link')}
+                onCopyTask={() => copyTask(task)}
               />
             ))}
           </div>
@@ -899,8 +980,8 @@ function App() {
         />
       )}
 
-      {/* Copy Link Notification */}
-      {showCopyNotification && (
+      {/* Copy action notification */}
+      {copyNotificationType && (
         <div className="fixed bottom-8 left-1/2 transform -translate-x-1/2 z-50 animate-[slideUp_0.3s_ease-out]">
           <div 
             className="bg-white rounded-xl px-6 py-4 shadow-2xl border-2 flex items-center gap-3"
@@ -912,8 +993,14 @@ function App() {
               </svg>
             </div>
             <div>
-              <p className="font-semibold text-gray-900">Link copied!</p>
-              <p className="text-sm text-gray-600">Share it with your partner 💕</p>
+              <p className="font-semibold text-gray-900">
+                {copyNotificationType === 'link' ? 'Link copied!' : 'Task copied!'}
+              </p>
+              <p className="text-sm text-gray-600">
+                {copyNotificationType === 'link'
+                  ? 'Share it with your partner 💕'
+                  : 'Edit its deadline to move it to another year.'}
+              </p>
             </div>
           </div>
         </div>
