@@ -2,6 +2,7 @@ import { useState } from 'react';
 import { Task, Assignee, UserRole, SubTask } from '../types';
 import { Calendar, AlertCircle, Trash2, Edit, MessageCircle, CheckCircle2, CheckSquare, Link, Copy, ChevronDown, ChevronRight } from 'lucide-react';
 import { format } from 'date-fns';
+import { formatDateOnly, isDateOnlyBeforeToday } from '../utils/dateOnly';
 import SeasonalEmoji from './SeasonalEmoji';
 import { celebrateTaskCompletion } from '../utils/customCelebrations';
 
@@ -54,7 +55,8 @@ export default function TaskListItem({ task, userName, partnerName, currentUser,
   };
 
   const deadline = task.deadline instanceof Date ? task.deadline : new Date(task.deadline);
-  const isOverdue = !task.completed && deadline instanceof Date && !isNaN(deadline.getTime()) && deadline < new Date();
+  const isValidDeadline = !isNaN(deadline.getTime());
+  const isOverdue = !task.completed && isValidDeadline && isDateOnlyBeforeToday(deadline);
 
   const handleToggleComplete = () => {
     if (!task.completed) {
@@ -124,11 +126,11 @@ export default function TaskListItem({ task, userName, partnerName, currentUser,
         {/* Deadline - Fixed width */}
         <div className={`w-24 flex-shrink-0 flex items-center gap-1 text-xs ${isOverdue ? 'text-red-600 font-medium' : 'text-gray-500'}`}>
           <Calendar size={12} />
-          <span>{task.deadline instanceof Date && !isNaN(task.deadline.getTime()) 
-            ? format(task.deadline, 'MMM d') 
+          <span>{isValidDeadline
+            ? formatDateOnly(deadline, 'MMM d')
             : 'Invalid'}</span>
-          {task.deadline instanceof Date && !isNaN(task.deadline.getTime()) && (
-            <SeasonalEmoji date={task.deadline} size="small" />
+          {isValidDeadline && (
+            <SeasonalEmoji date={deadline} size="small" />
           )}
         </div>
 

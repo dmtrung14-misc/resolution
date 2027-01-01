@@ -219,7 +219,7 @@ export const celebrateTaskCreation = (deadline: Date, tags?: string[]) => {
   
   // Fall back to season if no tag match
   if (!emojiCode) {
-    const month = deadline.getMonth();
+    const month = deadline.getUTCMonth();
     
     if (month >= 2 && month <= 4) {
       emojiCode = '1f331'; // 🌱 Seedling

@@ -2,6 +2,7 @@ import { useState, useRef, useEffect } from 'react';
 import { Task, Comment, UserRole, Reaction, SubTask } from '../types';
 import { X, Send, Camera, Plus, Minus, CheckCircle2, Loader2, Calendar, AlertCircle, Smile, Film, Reply, Heart, ThumbsUp, Laugh } from 'lucide-react';
 import { format } from 'date-fns';
+import { formatDateOnly } from '../utils/dateOnly';
 import EmojiPicker, { EmojiClickData } from 'emoji-picker-react';
 import ProgressRing from './ProgressRing';
 import GifPicker from './GifPicker';
@@ -381,7 +382,7 @@ export default function TaskDetailModal({ task, userName, partnerName, currentUs
                   {(() => {
                     const deadline = task.deadline instanceof Date ? task.deadline : new Date(task.deadline);
                     return deadline instanceof Date && !isNaN(deadline.getTime()) 
-                      ? format(deadline, 'MMM d, yyyy') 
+                      ? formatDateOnly(deadline, 'MMM d, yyyy')
                       : 'Invalid date';
                   })()}
                 </span>

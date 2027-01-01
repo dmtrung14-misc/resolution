@@ -4,7 +4,7 @@ interface SeasonalEmojiProps {
 }
 
 const getSeason = (date: Date): 'spring' | 'summer' | 'fall' | 'winter' => {
-  const month = date.getMonth(); // 0-indexed (0 = January)
+  const month = date.getUTCMonth(); // 0-indexed (0 = January)
   
   if (month >= 2 && month <= 4) return 'spring'; // March, April, May
   if (month >= 5 && month <= 7) return 'summer'; // June, July, August

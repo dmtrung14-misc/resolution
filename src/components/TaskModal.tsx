@@ -1,6 +1,7 @@
 import { useState } from 'react';
 import { Task, Assignee, Urgency, TaskType } from '../types';
 import { X } from 'lucide-react';
+import { formatDateInput, parseDateOnly } from '../utils/dateOnly';
 
 interface TaskModalProps {
   userName: string;
@@ -16,7 +17,7 @@ export default function TaskModal({ userName, partnerName, editingTask, onSave, 
   const [assignee, setAssignee] = useState<Assignee>(editingTask?.assignee || 'together');
   const [deadline, setDeadline] = useState(
     editingTask?.deadline 
-      ? new Date(editingTask.deadline).toISOString().split('T')[0]
+      ? formatDateInput(new Date(editingTask.deadline))
       : ''
   );
   const [urgency, setUrgency] = useState<Urgency>(editingTask?.urgency || 'medium');
@@ -32,7 +33,7 @@ export default function TaskModal({ userName, partnerName, editingTask, onSave, 
       title,
       description,
       assignee,
-      deadline: new Date(deadline),
+      deadline: parseDateOnly(deadline),
       urgency,
       type,
       completed: editingTask?.completed || false,
